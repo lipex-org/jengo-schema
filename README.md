@@ -42,6 +42,21 @@ $result = query(OrderSchema::class)
 $orders = $result->data;
 ```
 
+### Model Gateway
+
+Link models to schemas via `#[UseSchema]` and `HasSchema`:
+
+```php
+use App\Models\OrderModel;
+
+// Query directly from CodeIgniter 4 Model
+$orders = OrderModel::schema()
+    ->where('status', 'completed')
+    ->derive(['user', 'items'])
+    ->get()
+    ->data;
+```
+
 ## Documentation
 
 For full guides on PHP 8 schema attributes, relationship derivation, cursor pagination, virtual schemas, Open mode, and TypeScript generator options, visit https://lipex-org.github.io/jengophp.com/packages/schema.

@@ -9,6 +9,10 @@ use CodeIgniter\CLI\CLI;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Model;
 use Jengo\Base\Commands\Contracts\CommandVariantInterface;
+use Jengo\Base\Tooling\Modifier\ClassModifier;
+use Jengo\Schema\Attributes\UseSchema;
+use Jengo\Schema\Traits\HasSchema;
+use ReflectionClass;
 use Tatter\Schemas\Drafter\Handlers\DatabaseHandler;
 use Throwable;
 
@@ -41,6 +45,7 @@ class GenerateVariant implements CommandVariantInterface
             '--with-vendor' => 'Generate schemas for vendor/system models as well (defaults to false)',
             '--ts' => 'Generate TypeScript interfaces alongside Jengo Schema classes',
             '--ts-dir' => 'Specify custom directory for TypeScript types (defaults to resources/js/types/schemas)',
+            '--no-link' => 'Do not automatically link project models with #[UseSchema] and HasSchema trait',
         ];
     }
 
@@ -106,6 +111,24 @@ class GenerateVariant implements CommandVariantInterface
         $withVendor = array_key_exists('with-vendor', $params) || $withVendorVal !== null;
         if ($withVendorVal === 'false' || $withVendorVal === false) {
             $withVendor = false;
+        }
+
+        // Resolve no-link option
+        $noLinkVal = $params['no-link'] ?? null;
+        if ($noLinkVal === null) {
+            foreach ($params as $k => $v) {
+                if (strpos((string) $k, 'no-link=') === 0) {
+                    $noLinkVal = substr((string) $k, strlen('no-link='));
+                    break;
+                }
+            }
+        }
+        if ($noLinkVal === null) {
+            $noLinkVal = CLI::getOption('no-link');
+        }
+        $noLink = array_key_exists('no-link', $params) || $noLinkVal !== null;
+        if ($noLinkVal === 'false' || $noLinkVal === false) {
+            $noLink = false;
         }
 
         // Resolve Config overrides or option overrides
@@ -519,6 +542,10 @@ class GenerateVariant implements CommandVariantInterface
                     CLI::write("Generated schema: [{$schemaClassName}] -> [{$filePath}]", 'green');
                 }
                 $generatedCount++;
+
+                if (! $noLink && class_exists($modelClass)) {
+                    $this->linkModel($modelClass, "{$namespace}\\{$schemaClassName}", $dryRun, $withVendor);
+                }
             }
         }
 
@@ -590,5 +617,51 @@ class GenerateVariant implements CommandVariantInterface
             }
         }
         return null;
+    }
+
+    private function linkModel(string $modelClass, string $schemaClass, bool $dryRun, bool $withVendor = false): void
+    {
+        try {
+            if (! class_exists($modelClass)) {
+                return;
+            }
+
+            $ref = new ReflectionClass($modelClass);
+            $filePath = $ref->getFileName();
+
+            if (! $filePath || ! is_file($filePath) || ! is_writable($filePath)) {
+                return;
+            }
+
+            $isVendor = str_contains($filePath, '/vendor/') && (! defined('APPPATH') || ! str_starts_with($filePath, APPPATH));
+            if ($isVendor && ! $withVendor) {
+                return;
+            }
+
+            $modifier = ClassModifier::fromFile($filePath);
+
+            $hasAttr = $modifier->hasAttribute(UseSchema::class) || $modifier->hasAttribute('UseSchema');
+            $hasTrait = $modifier->hasTrait(HasSchema::class) || $modifier->hasTrait('HasSchema');
+
+            if ($hasAttr && $hasTrait) {
+                return;
+            }
+
+            $modifier->addUseStatement(UseSchema::class);
+            $modifier->addUseStatement(HasSchema::class);
+            $modifier->addUseStatement($schemaClass);
+
+            $modifier->addAttribute(UseSchema::class, [$schemaClass]);
+            $modifier->addTrait(HasSchema::class);
+
+            if ($dryRun) {
+                CLI::write("  [dry-run] Would link model [{$modelClass}] to [{$schemaClass}]", 'yellow');
+            } else {
+                $modifier->saveTo($filePath);
+                CLI::write("Linked model: [{$modelClass}] -> [{$schemaClass}]", 'green');
+            }
+        } catch (Throwable $e) {
+            CLI::write("Note: Could not automatically link model [{$modelClass}]: " . $e->getMessage(), 'yellow');
+        }
     }
 }

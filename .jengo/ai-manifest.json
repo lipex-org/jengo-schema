@@ -1,7 +1,16 @@
 {
   "name": "jengo/schema",
-  "description": "Custom declarative ORM and Database Schema mapping tool for CodeIgniter 4. Enables data hydration, fluent query building, relationship mapping, cursor-based and offset pagination, TypeScript definitions generation, and computed properties using PHP Attributes.",
+  "description": "Custom declarative ORM and Database Schema mapping tool for CodeIgniter 4. Enables data hydration, fluent query building, relationship mapping, cursor-based and offset pagination, TypeScript definitions generation, computed properties using PHP Attributes, and first-party CodeIgniter 4 Model integration with automatic metadata derivation and query gateways.",
   "attributes": [
+    {
+      "class": "Jengo\\Schema\\Attributes\\UseSchema",
+      "target": "Class",
+      "description": "Links a CodeIgniter 4 Model class to its corresponding Jengo Schema.",
+      "arguments": {
+        "schema": "class-string (The Schema class linked to the model)"
+      },
+      "usage": "use Jengo\\Schema\\Attributes\\UseSchema;\nuse Jengo\\Schema\\Traits\\HasSchema;\n\n#[UseSchema(UserSchema::class)]\nclass UserModel extends Model {\n    use HasSchema;\n}"
+    },
     {
       "class": "Jengo\\Schema\\Attributes\\Model",
       "target": "Class",
@@ -63,9 +72,25 @@
       }
     }
   ],
+  "traits": [
+    {
+      "name": "Jengo\\Schema\\Traits\\HasSchema",
+      "target": "CodeIgniter\\Model",
+      "description": "Provides first-party CodeIgniter 4 model integration with Jengo Schema. Automatically synchronizes $allowedFields, $returnType, and $primaryKey from Schema metadata upon initialization, and exposes static and instance query gateways.",
+      "methods": {
+        "schema": "schema(): FluentQueryAPI (Static query gateway returning a query builder for the linked schema)",
+        "querySchema": "querySchema(): FluentQueryAPI (Instance query gateway returning a query builder for the linked schema)",
+        "schemaClass": "schemaClass(): string (Resolves the linked schema class via #[UseSchema], $schema property, or naming convention)",
+        "schemaMetadata": "schemaMetadata(): SchemaMetadata (Returns the reflected schema metadata)",
+        "bootHasSchema": "bootHasSchema(): void (Synchronizes model properties $allowedFields, $returnType, and $primaryKey with the schema)",
+        "syncSchemaMetadata": "syncSchemaMetadata(): void (Alias for bootHasSchema)"
+      },
+      "usage": "use Jengo\\Schema\\Attributes\\UseSchema;\nuse Jengo\\Schema\\Traits\\HasSchema;\n\n#[UseSchema(UserSchema::class)]\nclass UserModel extends Model {\n    use HasSchema;\n}\n\n// Static query\n$users = UserModel::schema()->where('active', 1)->get();\n\n// Instance query\n$model = new UserModel();\n$users = $model->querySchema()->get();"
+    }
+  ],
   "query_builder": {
     "class": "Jengo\\Schema\\Query\\FluentQueryAPI",
-    "description": "Fluent query wrapper constructed via the query() helper. Manages criteria composition, join resolution, sorting, cursor-based pagination (using base64-encoded cursors via after option), and offset pagination. In OPEN mode, pagination is controlled directly via request parameters.",
+    "description": "Fluent query wrapper constructed via the query() helper or Model::schema(). Manages criteria composition, join resolution, sorting, cursor-based pagination (using base64-encoded cursors via after option), and offset pagination. In OPEN mode, pagination is controlled directly via request parameters.",
     "methods": {
       "where": "where(string $column, mixed $value, bool $isOr = false): self (Applies basic filter)",
       "limit": "limit(int $limit): self (Applies query limit and enables pagination)",
@@ -91,7 +116,7 @@
     },
     {
       "name": "jengo:schema generate",
-      "description": "Dynamically scans active PSR-4 model directories to automatically map, draft, and generate PHP Schema classes and optional TypeScript definitions.",
+      "description": "Dynamically scans active PSR-4 model directories to automatically map, draft, and generate PHP Schema classes, optional TypeScript definitions, and automatically link matching project models with #[UseSchema] and HasSchema trait.",
       "options": {
         "--table": "Generate schema for a specific table only",
         "--force": "Force overwrite of existing files",
@@ -100,7 +125,19 @@
         "--dry-run": "Simulate run without writing files",
         "--with-vendor": "Include vendor/system tables in generation",
         "--ts": "Generate TypeScript interfaces",
-        "--ts-dir": "Specify custom output directory for TypeScript interfaces"
+        "--ts-dir": "Specify custom output directory for TypeScript interfaces",
+        "--no-link": "Do not automatically link project models with #[UseSchema] and HasSchema trait"
+      }
+    },
+    {
+      "name": "jengo:schema link",
+      "description": "Discovers and links existing CodeIgniter 4 models to their corresponding Jengo Schemas using #[UseSchema] and HasSchema trait without regenerating schemas.",
+      "options": {
+        "--model": "Specify a specific model class to link (e.g. UserModel or App\\Models\\UserModel)",
+        "--schema": "Specify a specific schema class to link to (e.g. UserSchema or App\\Schemas\\UserSchema)",
+        "--dry-run": "Simulate linking without modifying files on disk",
+        "--force": "Force re-linking even if the model already has #[UseSchema]",
+        "--with-vendor": "Allow linking models inside vendor directory (defaults to false)"
       }
     }
   ],
