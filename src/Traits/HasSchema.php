@@ -19,7 +19,9 @@ trait HasSchema
      */
     protected function initialize(): void
     {
-        if (is_callable('parent::initialize')) {
+        $parent = get_parent_class($this);
+
+        if ($parent !== false && method_exists($parent, 'initialize')) {
             parent::initialize();
         }
 

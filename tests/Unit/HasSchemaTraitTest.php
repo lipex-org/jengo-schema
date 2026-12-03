@@ -39,6 +39,24 @@ class UnlinkedModel extends Model
     protected $table = 'users';
 }
 
+class BaseModelWithInit extends Model
+{
+    public bool $baseInitializeRan = false;
+
+    protected function initialize(): void
+    {
+        $this->baseInitializeRan = true;
+    }
+}
+
+#[UseSchema(UserSchema::class)]
+class ModelWithParentInit extends BaseModelWithInit
+{
+    use HasSchema;
+
+    protected $table = 'users';
+}
+
 #[SchemaModel(CustomPkModel::class)]
 class CustomPkSchema
 {
@@ -133,5 +151,12 @@ final class HasSchemaTraitTest extends TestCase
         $this->assertSame(5, $results->count);
         $this->assertCount(5, $results->data);
         $this->assertInstanceOf(User::class, $results->data[0]);
+    }
+
+    public function testParentInitializeIsInvokedForModelsUsingHasSchemaTrait(): void
+    {
+        $model = new ModelWithParentInit();
+
+        $this->assertTrue($model->baseInitializeRan);
     }
 }
