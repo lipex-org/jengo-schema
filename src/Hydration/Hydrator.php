@@ -160,8 +160,12 @@ final class Hydrator
         if ($this->options->pagination->after !== null) {
             // Cursor-based pagination: links use the "after" param
             // instead of the "page" param.
+            $totalPages = $limit > 0 ? (int) ceil($total / $limit) : 1;
             $links = PaginationUtils::generateCursorLinks(
                 nextCursor: $hasMore ? $nextCursor : null,
+                originalAfter: $this->options->pagination->after,
+                effectivePage: $page,
+                totalPages: $totalPages,
                 withQuery: $this->options->pagination->withQuery,
             );
         } else {

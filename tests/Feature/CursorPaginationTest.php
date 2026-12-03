@@ -49,7 +49,12 @@ final class CursorPaginationTest extends TestCase
         $this->assertSame(2, $r2->pagination->page);
         $this->assertFalse($r2->pagination->hasMore);
         $this->assertNull($r2->pagination->nextCursor);
-        $this->assertSame([], $r2->pagination->links);
+        $links = $r2->pagination->links;
+        $this->assertCount(4, $links); // Previous, 1, 2, Next
+        $this->assertSame("Previous", $links[0]->label);
+        $this->assertSame("1", $links[1]->label);
+        $this->assertSame("2", $links[2]->label);
+        $this->assertSame("Next", $links[3]->label);
     }
 
     public function testCursorRequestWithRemainingRowsReportsNextCursorAndCursorLink(): void
@@ -71,9 +76,10 @@ final class CursorPaginationTest extends TestCase
         // Links must be cursor-based: a single "Next" link whose URL
         // carries the next cursor via the "after" param.
         $links = $r2->pagination->links;
-        $this->assertCount(1, $links);
-        $this->assertSame('Next', $links[0]->label);
-        $this->assertStringContainsString('after=', $links[0]->url);
+        $this->assertCount(5, $links); // Previous, 1, 2, ..., Next
+        $this->assertSame("Previous", $links[0]->label);
+        $this->assertStringContainsString('after=', $links[4]->url); // Next link has after=
+        $this->assertSame("Next", $links[4]->label);
     }
 
     public function testModelGatewayCursorRequestReflectsOffsetPage(): void

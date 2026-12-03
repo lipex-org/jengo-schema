@@ -44,6 +44,7 @@ final class FluentQueryAPI
     private mixed $clampPage             = null;
     private mixed $clampForce            = false;
     private ?string $after               = null;
+    private string $paginationMode      = 'offset';
 
     public function __construct(
         private readonly string $schema,
@@ -56,6 +57,37 @@ final class FluentQueryAPI
     public function mode(QueryMode $mode): self
     {
         $this->mode = $mode;
+
+        return $this;
+    }
+
+    /**
+     * Switch to cursor pagination mode.
+     */
+    public function asCursor(): self
+    {
+        $this->paginationMode = 'cursor';
+
+        return $this;
+    }
+
+    /**
+     * Switch to offset pagination mode.
+     */
+    public function asOffset(): self
+    {
+        $this->paginationMode = 'offset';
+
+        return $this;
+    }
+
+    /**
+     * Set the pagination mode.
+     * Accepts 'cursor' or 'offset'.
+     */
+    public function paginationMode(string $mode): self
+    {
+        $this->paginationMode = $mode;
 
         return $this;
     }
@@ -409,10 +441,15 @@ final class FluentQueryAPI
 
     /**
      * Applies page and limit automatically
+     * @param int $page The page number (1-indexed)
+     * @param int $perPage Number of items per page
+     * @param string $group Pagination group name
+     * @param string $mode Either 'cursor' or 'offset' (default: 'offset')
      */
-    public function paginate(int $page, int $perPage = 15, string $group = 'default'): self
+    public function paginate(int $page, int $perPage = 15, string $group = 'default', string $mode = 'offset'): self
     {
         $this->paginationGroup = $group;
+        $this->paginationMode = $mode;
 
         return $this->page($page)->limit($perPage);
     }
