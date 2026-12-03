@@ -589,6 +589,14 @@ final class FluentQueryAPI
      */
     private function execute(bool $first): QueryResult
     {
+        // When in cursor mode and no explicit after cursor is set,
+        // default to a cursor that starts from the beginning
+        $after = $this->after;
+        if ($this->paginationMode === 'cursor' && $after === null) {
+            // Use a default cursor representing the start (v=0, k=0)
+            $after = 'eyJ2IjoxMCwiayI6MTB9';
+        }
+
         $options = new QueryOptions(
             params: new ParamOptions(
                 params: $this->params,
@@ -601,7 +609,7 @@ final class FluentQueryAPI
                 limit: $this->limit,
                 page: $this->page,
                 group: $this->paginationGroup,
-                after: $this->after,
+                after: $after,
                 clamp: $this->clamp,
                 clampPage: $this->clampPage,
                 clampForce: $this->clampForce,
