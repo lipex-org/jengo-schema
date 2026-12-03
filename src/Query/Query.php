@@ -45,6 +45,14 @@ final class Query
         // build and exceute query
         $builderResult = QueryBuilder::build($graph->root, $options, $plan)->execute();
 
+        // When a cursor was used and a limit was set, reflect the
+        // effective offset page in the options before hydration
+        if ($options->pagination->after !== null
+            && $options->pagination->limit > 0
+            && $builderResult->effectivePage !== null) {
+            $options = $options->withPage($builderResult->effectivePage);
+        }
+
         // Check if clamping is requested
         $isClamping = Clamp::resolve($options->pagination->clamp);
 

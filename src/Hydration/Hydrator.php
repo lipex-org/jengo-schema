@@ -138,17 +138,6 @@ final class Hydrator
         $limit = $this->options->pagination->limit;
         $total = $this->resolveTotal();
 
-        $links = PaginationUtils::generateLinks(
-            data: new PaginationLinksData(
-                page: $page,
-                limit: $limit,
-                total: $total,
-            ),
-            number: $this->options->pagination->linksMax,
-            group: $this->options->pagination->group,
-            withQuery: $this->options->pagination->withQuery,
-        );
-
         $hasMore = ($page * $limit) < $total;
         $nextPage = $hasMore ? ($page + 1) : null;
 
@@ -166,6 +155,30 @@ final class Hydrator
                 'v' => $lastRow[$sortKey] ?? $lastRow[$sortColumn] ?? null,
                 'k' => $lastRow[$pkKey] ?? $lastRow[$primaryKey] ?? null
             ]));
+        }
+
+        if ($this->options->pagination->after !== null) {
+            // Cursor-based pagination: links use the "after" param
+            // instead of the "page" param.
+            $totalPages = $limit > 0 ? (int) ceil($total / $limit) : 1;
+            $links = PaginationUtils::generateCursorLinks(
+                nextCursor: $hasMore ? $nextCursor : null,
+                originalAfter: $this->options->pagination->after,
+                effectivePage: $page,
+                totalPages: $totalPages,
+                withQuery: $this->options->pagination->withQuery,
+            );
+        } else {
+            $links = PaginationUtils::generateLinks(
+                data: new PaginationLinksData(
+                    page: $page,
+                    limit: $limit,
+                    total: $total,
+                ),
+                number: $this->options->pagination->linksMax,
+                group: $this->options->pagination->group,
+                withQuery: $this->options->pagination->withQuery,
+            );
         }
 
         return new PaginationData(

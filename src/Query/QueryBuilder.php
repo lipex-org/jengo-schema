@@ -73,8 +73,24 @@ final class QueryBuilder
         $total = $builder->countAllResults(false);
 
         // Apply cursor pagination filters if "after" option is provided
+        $cursorApplied = false;
         if ($this->rootNode) {
-            self::applyCursor($builder, $this->rootNode, $options);
+            $after = $options->pagination->after ?? null;
+            if (! empty($after)) {
+                $cursorApplied = self::applyCursor($builder, $this->rootNode, $options);
+            }
+        }
+
+        // When a cursor was applied, compute the effective offset page
+        // (the page that contains the first row after the cursor)
+        $effectivePage = null;
+        if ($cursorApplied) {
+            $countAfterCursor = $builder->countAllResults(false);
+            $limit = $options->pagination->limit;
+            if ($limit > 0) {
+                $consumed = $total - $countAfterCursor;
+                $effectivePage = intdiv($consumed, $limit) + 1;
+            }
         }
 
         $result      = self::applyPagination($builder, $options->pagination);
@@ -85,19 +101,20 @@ final class QueryBuilder
         return new BuilderResult(
             total: $total,
             rows: $resultArray,
+            effectivePage: $effectivePage,
         );
     }
 
-    private static function applyCursor(BaseBuilder $builder, Node $rootNode, QueryOptions $options): void
+    private static function applyCursor(BaseBuilder $builder, Node $rootNode, QueryOptions $options): bool
     {
         $after = $options->pagination->after ?? null;
         if (empty($after)) {
-            return;
+            return false;
         }
 
         $cursor = json_decode(base64_decode($after), true);
         if (!$cursor) {
-            return;
+            return false;
         }
 
         $db        = Database::connect();
@@ -143,6 +160,8 @@ final class QueryBuilder
                     ->groupEnd()
                 ->groupEnd();
         }
+
+        return true;
     }
 
     private static function applyRootSelect(BaseBuilder $builder, QueryPlan $plan, string $rootAlias): void
