@@ -55,7 +55,8 @@ final class PaginationUtils
             $queryPart = ($withQuery && $uri->getQuery())
                 ? $uri->getQuery() . '&'
                 : '';
-            return $base . '?' . $queryPart . 'after=' . urlencode($cursor);
+            // $base already ends with '?' or '?query&', so don't add another '?'
+            return $base . $queryPart . 'after=' . urlencode($cursor);
         };
 
         // --- Previous link ---
