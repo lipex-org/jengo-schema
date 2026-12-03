@@ -11,6 +11,43 @@ use Jengo\Schema\Query\DTO\PaginationLinksData;
 final class PaginationUtils
 {
     /**
+     * Generates cursor-based pagination links.
+     *
+     * In cursor mode the links use the "after" query param instead of
+     * the "page" param: the "Next" link carries the next cursor.
+     */
+    public static function generateCursorLinks(?string $nextCursor, bool $withQuery = false): array
+    {
+        $links = [];
+        $uri   = request()->getUri();
+
+        // provide a test uri in testing mode if not present
+        if (ENVIRONMENT === 'testing' && ! $uri) {
+            $uri = new URI(base_url('?g=1'));
+        }
+
+        if (! $uri || $nextCursor === null) {
+            return $links;
+        }
+
+        $base = base_url($uri->getPath());
+        if ($withQuery && $uri->getQuery()) {
+            $base .= '?' . $uri->getQuery() . '&';
+        } else {
+            $base .= '?';
+        }
+
+        $links[] = new PaginationLink(
+            label: 'Next',
+            url: $base . 'after=' . urlencode($nextCursor),
+            active: false,
+            page: null,
+        );
+
+        return $links;
+    }
+
+    /**
      * Generates pagination links based on the pagination params provided
      *
      * @return list<PaginationLink>
